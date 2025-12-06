@@ -1,6 +1,6 @@
-// composables/usePegawaiForm.ts
 import type { Pegawai } from '../../types/pegawai'
 import { validatePegawaiForm, type PegawaiFormState, type ValidationErrors } from '../../validators/pegawaiValidation'
+import { useRuntimeConfig } from 'nuxt/app'
 
 interface UnitKerjaOption {
   id: number
@@ -29,6 +29,9 @@ interface AgamaOption {
 
 export const usePegawaiForm = () => {
   const { api } = useApi()
+  const config = useRuntimeConfig()
+  const apiBase = config.public.apiBase  
+  const storageBase = apiBase.replace('/api', '') + '/storage/'
 
   const loadingInit = ref(true)
   const submitting = ref(false)
@@ -61,13 +64,10 @@ export const usePegawaiForm = () => {
     npwp: ''
   })
 
-  // --- foto upload ---
   const fotoFile = ref<File | null>(null)
   const fotoPreview = ref<string | null>(null)
 
-  const onFotoChange = (e: Event) => {
-    const target = e.target as HTMLInputElement
-    const file = target.files?.[0] || null
+  const onFotoChange = (file: File | null) => {
     fotoFile.value = file
 
     if (file) {
@@ -105,7 +105,7 @@ export const usePegawaiForm = () => {
     resetMessagesAndErrors()
   }
 
-  const fillFormFromPegawai = (peg: Pegawai & { foto_url?: string | null }) => {
+  const fillFormFromPegawai = (peg: Pegawai & { foto_path?: string | null }) => {
     form.nip = peg.nip || ''
     form.nama = peg.nama || ''
     form.tempat_lahir = peg.tempat_lahir || ''
@@ -120,7 +120,11 @@ export const usePegawaiForm = () => {
     form.unit_kerja_id = (peg as any).unit_kerja_id ?? peg.unit_kerja?.id ?? null
     form.no_hp = peg.no_hp || ''
     form.npwp = peg.npwp || ''
-    fotoPreview.value = (peg as any).foto_url ?? null
+    fotoPreview.value = peg.foto_path
+      ? storageBase + peg.foto_path
+      : null
+
+    console.log("url foto", fotoPreview.value)
   }
 
   const fetchReferences = async () => {
@@ -190,7 +194,7 @@ export const usePegawaiForm = () => {
     resetMessagesAndErrors()
 
     try {
-      const res = await api<{ data: Pegawai & { foto_url?: string | null } }>(
+      const res = await api<{ data: Pegawai & { foto_path?: string | null } }>(
         `/pegawai/${id}`,
         { method: 'GET' }
       )
